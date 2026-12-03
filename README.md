@@ -40,11 +40,27 @@ Set `SANCTUM_TOKEN_PREFIX` (for example `acme_`) to start every new secret with 
 
 ### Compatible with Laravel Sanctum
 
-The `personal_access_tokens` migration has the same name and schema as Laravel Sanctum's, and tokens use the same `{id}|{secret}` format and SHA-256 hash. A Go application that shares its database with a PHP application accepts the tokens the PHP application issued, and the other way round.
+The `personal_access_tokens` migration has the same name and schema as Laravel Sanctum's, and tokens use the same `{id}|{secret}` format and SHA-256 hash.
+
+A token row also names its model in `tokenable_type`. Laravel Go names a `User` model `user`, while a PHP application without a morph map stores its class, `App\Models\User`. To share the tokens table with a PHP application, set the PHP class:
+
+```go
+sanctum.New[models.User](func(cfg *sanctum.Config) {
+	cfg.TokenableType = `App\Models\User`
+})
+```
+
+A `MorphName` method on the model does the same for the whole application:
+
+```go
+func (User) MorphName() string { return `App\Models\User` }
+```
+
+Or keep `user` and map it on the PHP side with `Relation::enforceMorphMap(['user' => User::class])`. Either way, the Go application then accepts the tokens the PHP application issued, and the other way round.
 
 ## Protecting routes
 
-`sanctum.Auth` accepts either a logged-in session (your SPA) or a bearer token (mobile apps and API clients):
+`sanctum.Auth` accepts a bearer token (mobile apps and API clients) or a user logged in with the session (your SPA). API routes in Laravel Go have no session, so on them the session works only with [`StatefulAPI`](#spa-authentication):
 
 ```go
 API: func(route *routing.Router, _ *config.Config) {
@@ -64,9 +80,35 @@ A request without a valid token or session gets `401`. In a handler, `r.User[mod
 
 As in Laravel Sanctum, a user who logged in through the session has every ability: abilities limit what a token can do, not what a user can do. Keep checking permissions with your policies.
 
+- `AnyAbility()` with no abilities lets no request through, so a route whose list comes out empty isn't left open.
+
+### SPA authentication
+
+A first-party SPA logs in through a web route with the session, then calls the API with its session cookie, as with Laravel's `statefulApi()`. Turn it on with `StatefulAPI`:
+
+```go
+Packages: []laravel.Package{sanctum.New[models.User]().StatefulAPI()},
+```
+
+A request to an API route whose `Referer` or `Origin` is one of the stateful domains then runs through the web middleware group first: it gets the session, the CSRF check and the session user, so `sanctum.Auth` lets the user in without a token. Every other request, such as a mobile app's, stays stateless and needs a token.
+
+- The web group needs `auth.Session[models.User]{}`, as your web routes do.
+- `SANCTUM_STATEFUL_DOMAINS` lists the SPA's hosts with their ports, such as `app.example.com,*.example.com`. It defaults to `localhost`, `localhost:3000`, `127.0.0.1`, `127.0.0.1:8000`, `::1` and the host of `APP_URL`.
+- Writes from the SPA need the CSRF token. The SPA calls `GET /sanctum/csrf-cookie` before logging in to get the `XSRF-TOKEN` cookie, and Axios sends it back in the `X-XSRF-TOKEN` header.
+
+### Several user models
+
+`sanctum.New` installs the package for one model. For another one, such as an admin, add `sanctum.Tokenable`, which shares the tokens table and the prune command:
+
+```go
+Packages: []laravel.Package{sanctum.New[models.User](), sanctum.Tokenable[models.Admin]()},
+```
+
+Protect the admin routes with `sanctum.Auth[models.Admin]()`. A token of one model never authenticates the other, even for the same ID.
+
 ### Which users a token may load
 
-By default the guard loads the user with `auth.ModelUsers`. If your application registers its own `auth.Users` type (for example `models.Users`, which excludes suspended accounts), pass it so suspended users lose API access too:
+By default the guard loads the user with `auth.ModelUsers`. If your application registers its own `auth.Users` type (for example `models.Users`, which excludes suspended accounts), pass it so suspended users lose API access too. Laravel Go doesn't let a package look up the registered type, so the package can't pick it up on its own:
 
 ```go
 sanctum.New[models.User]().WithUsers(models.Users{})
@@ -108,8 +150,9 @@ For routes that don't care about abilities, `client.ActingAs(&user)` logs the us
 
 ## Differences from Laravel Sanctum
 
-- **User keys:** the user model needs an integer primary key. UUID and ULID keys are not supported yet.
-- **Stateful domains:** Laravel Sanctum lets an SPA call API routes with its session cookie. Laravel Go already authenticates SPAs with the session on web routes, so this package doesn't port `SANCTUM_STATEFUL_DOMAINS`.
+- **User keys:** the user model needs an integer primary key, signed or unsigned. UUID and ULID keys are not supported yet.
+- **Stateful API:** turned on with `StatefulAPI()` instead of `statefulApi()` in `bootstrap/app.php`. It runs the application's whole web middleware group, rather than the list in `sanctum.middleware`.
+- **Several models:** each model other than the first one is installed with `sanctum.Tokenable`, since Go needs the model's type for the guard.
 - **`last_used_at`:** written at most once a minute, see [Expiration](#expiration).
 
 ## Contributing

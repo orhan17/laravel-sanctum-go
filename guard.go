@@ -70,7 +70,7 @@ func userFromToken[U any](r *web.Request) (*U, *PersonalAccessToken, error) {
 
 	s := from[U](r)
 	now := date.Now(r)
-	if !s.valid(token, now) || token.TokenableType != model.MorphName[U]() {
+	if !s.valid(token, now) || token.TokenableType != s.cfg.TokenableType {
 		return nil, nil, nil
 	}
 

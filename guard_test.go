@@ -148,3 +148,42 @@ func TestATokenOfAnotherModelTypeIsUnauthorized(t *testing.T) {
 
 	client.WithToken(strconv.FormatInt(row.ID, 10) + "|" + secret).GetJSON("/api/me").AssertUnauthorized()
 }
+
+// Laravel Sanctum's PHP code stores the user's class, App\Models\User, in
+// tokenable_type. With TokenableType set to it, the guard accepts the PHP
+// application's tokens, and the tokens Go issues name the class PHP loads.
+func TestTokensSharedWithAPHPApplication(t *testing.T) {
+	const class = `App\Models\User`
+	client := newAppWith(t, sanctum.New[User](func(cfg *sanctum.Config) { cfg.TokenableType = class }))
+	ctx := client.Context()
+	user := createUser(t, client, "Taylor")
+
+	const secret = "Zx8kQ2mN7vB4tR9wL1pS6dF3gH5jK0cV2bN8mQ4w90225ff2"
+	row := sanctum.PersonalAccessToken{TokenableType: class, TokenableID: user.ID, Name: "php", Token: sha256Hex(secret)}
+	if err := model.Create(ctx, &row); err != nil {
+		t.Fatal(err)
+	}
+	client.WithToken(strconv.FormatInt(row.ID, 10) + "|" + secret).GetJSON("/api/me").AssertOK().AssertSee("Taylor via token php")
+
+	issued, err := sanctum.CreateToken(ctx, &user, "go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if issued.AccessToken.TokenableType != class {
+		t.Fatalf("the token names %q, want %q", issued.AccessToken.TokenableType, class)
+	}
+	tokens, err := sanctum.Tokens(ctx, &user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tokens) != 2 {
+		t.Fatalf("got %d tokens, want the PHP and the Go one", len(tokens))
+	}
+
+	// A token of the Go morph name no longer belongs to the user.
+	other := sanctum.PersonalAccessToken{TokenableType: "user", TokenableID: user.ID, Name: "morph", Token: sha256Hex(secret + "x")}
+	if err := model.Create(ctx, &other); err != nil {
+		t.Fatal(err)
+	}
+	client.WithToken(strconv.FormatInt(other.ID, 10) + "|" + secret + "x").GetJSON("/api/me").AssertUnauthorized()
+}

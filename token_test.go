@@ -1,6 +1,7 @@
 package sanctum_test
 
 import (
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -112,5 +113,12 @@ func TestTokensNeedAnIntegerUserKey(t *testing.T) {
 	_, err := sanctum.Tokens(t.Context(), &Account{ID: "01J"})
 	if err == nil {
 		t.Fatal("got no error for a user with a string key")
+	}
+}
+
+func TestAnUnsignedKeyMustFitTheColumn(t *testing.T) {
+	_, err := sanctum.Tokens(t.Context(), &Admin{ID: math.MaxUint64})
+	if err == nil {
+		t.Fatal("got no error for a key past the tokenable_id column")
 	}
 }

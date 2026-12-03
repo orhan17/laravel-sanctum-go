@@ -55,13 +55,14 @@ func CreateToken[U any](ctx context.Context, user *U, name string, options ...To
 		return NewAccessToken{}, err
 	}
 
-	secret, err := generateSecret(from[U](ctx).cfg.TokenPrefix)
+	s := from[U](ctx)
+	secret, err := generateSecret(s.cfg.TokenPrefix)
 	if err != nil {
 		return NewAccessToken{}, err
 	}
 
 	token := PersonalAccessToken{
-		TokenableType: model.MorphName[U](),
+		TokenableType: s.cfg.TokenableType,
 		TokenableID:   id,
 		Name:          name,
 		Token:         hashSecret(secret),

@@ -25,6 +25,16 @@ func TestAnyAbilityNeedsOneAbility(t *testing.T) {
 	client.WithToken(issue(t, client, &user, sanctum.WithAbilities())).GetJSON("/api/any").AssertForbidden()
 }
 
+// A route whose list of abilities came out empty, such as from a config
+// slice, must not be left open: AnyAbility() lets nobody through, as Laravel
+// Sanctum's CheckForAnyAbility does.
+func TestAnyAbilityWithoutAbilitiesLetsNobodyThrough(t *testing.T) {
+	client := newApp(t)
+	user := createUser(t, client, "Taylor")
+
+	client.WithToken(issue(t, client, &user)).GetJSON("/api/none").AssertForbidden()
+}
+
 func TestTokenCanReadsTheCurrentToken(t *testing.T) {
 	client := newApp(t)
 	user := createUser(t, client, "Taylor")

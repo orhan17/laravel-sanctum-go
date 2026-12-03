@@ -3,6 +3,7 @@ package sanctum
 import (
 	"context"
 	"fmt"
+	"math"
 	"reflect"
 	"slices"
 	"time"
@@ -70,7 +71,7 @@ func Tokens[U any](ctx context.Context, user *U) ([]PersonalAccessToken, error) 
 	}
 
 	return model.Query[PersonalAccessToken]().
-		WhereEq("tokenable_type", model.MorphName[U]()).
+		WhereEq("tokenable_type", from[U](ctx).cfg.TokenableType).
 		WhereEq("tokenable_id", id).
 		OrderByDesc("id").
 		Get(ctx)
@@ -89,9 +90,14 @@ func tokenableID[U any](user *U) (int64, error) {
 	}
 
 	key := reflect.ValueOf(user).Elem().FieldByIndex(field.Index)
-	if !key.CanInt() {
-		return 0, fmt.Errorf("sanctum: the %s key is a %s, but tokens refer to users by an integer key", reflect.TypeFor[U](), key.Type())
+	switch {
+	case key.CanInt():
+		return key.Int(), nil
+	case key.CanUint() && key.Uint() <= math.MaxInt64:
+		return int64(key.Uint()), nil
+	case key.CanUint():
+		return 0, fmt.Errorf("sanctum: the %s key %d doesn't fit the tokenable_id column", reflect.TypeFor[U](), key.Uint())
 	}
 
-	return key.Int(), nil
+	return 0, fmt.Errorf("sanctum: the %s key is a %s, but tokens refer to users by an integer key", reflect.TypeFor[U](), key.Type())
 }

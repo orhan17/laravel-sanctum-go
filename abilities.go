@@ -31,7 +31,8 @@ func Abilities(abilities ...string) web.Middleware {
 }
 
 // AnyAbility returns middleware that lets a request through when it may use
-// at least one of abilities. Put it after [Auth].
+// at least one of abilities. Put it after [Auth]. With no abilities, it lets
+// no request through.
 func AnyAbility(abilities ...string) web.Middleware {
 	return checkAbilities{abilities: abilities}
 }
@@ -55,7 +56,9 @@ func (m checkAbilities) Handle(r *web.Request, next web.Next) *web.Response {
 			return next(r)
 		}
 	}
-	if !m.all && len(m.abilities) > 0 {
+	// As in Laravel Sanctum, AnyAbility with no abilities lets nobody
+	// through, so a route whose list came out empty isn't left open.
+	if !m.all {
 		return web.Fail(ErrMissingAbility)
 	}
 

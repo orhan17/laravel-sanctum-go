@@ -23,6 +23,7 @@ import (
 type User struct {
 	ID        int64     `json:"id"`
 	Name      string    `json:"name"`
+	Password  string    `json:"-"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -31,6 +32,7 @@ func createUsersTable(ctx context.Context) error {
 	return schema.Create(ctx, "users", func(table *schema.Blueprint) {
 		table.ID()
 		table.String("name")
+		table.String("password").Default("")
 		table.Timestamps()
 	})
 }
@@ -75,6 +77,7 @@ func newAppWith(t testing.TB, pkg *sanctum.Sanctum[User], with ...laraveltest.Op
 					route.Get("/me", me)
 					route.Middleware(sanctum.Abilities("posts:read", "posts:write")).Get("/all", ok)
 					route.Middleware(sanctum.AnyAbility("posts:read", "posts:write")).Get("/any", ok)
+					route.Middleware(sanctum.AnyAbility()).Get("/none", ok)
 				})
 			},
 		},
