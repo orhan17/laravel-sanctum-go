@@ -112,6 +112,10 @@ For routes that don't care about abilities, `client.ActingAs(&user)` logs the us
 - **Stateful domains:** Laravel Sanctum lets an SPA call API routes with its session cookie. Laravel Go already authenticates SPAs with the session on web routes, so this package doesn't port `SANCTUM_STATEFUL_DOMAINS`.
 - **`last_used_at`:** written at most once a minute, see [Expiration](#expiration).
 
+## Contributing
+
+Contributions are welcome, from bug reports to the features of the Laravel package that aren't ported yet. If you use the package and miss something, open an issue or send a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the checks.
+
 ## License
 
 MIT. See [LICENSE.md](LICENSE.md).
