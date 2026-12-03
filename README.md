@@ -20,12 +20,31 @@ Packages: []laravel.Package{sanctum.New[models.User]()},
 
 Then run `laravel migrate` to create the `personal_access_tokens` table.
 
-## Planned API
+## Issuing tokens
 
 ```go
-// Issue a token. The plain-text value is shown once; only its SHA-256 hash is stored.
-token, err := sanctum.CreateToken(ctx, &user, "mobile", []string{"posts:read"})
+issued, err := sanctum.CreateToken(ctx, &user, "iPhone",
+	sanctum.WithAbilities("posts:read", "posts:write"),
+	sanctum.ExpiresAt(time.Now().AddDate(0, 0, 30)),
+)
 
+// Show this once: the database keeps only its SHA-256 hash.
+issued.PlainTextToken // "1|Zx8kQ2mN7vB4tR9wL1pS6dF3gH5jK0cV2bN8mQ4w90225ff2"
+```
+
+Without `WithAbilities`, a token grants every ability (`*`), as in Laravel Sanctum. List a user's tokens with `sanctum.Tokens(ctx, &user)`, and look one up from its plain-text value with `sanctum.FindToken(ctx, plainText)`.
+
+### Token prefix
+
+Set `SANCTUM_TOKEN_PREFIX` (for example `acme_`) to start every new secret with a prefix, so secret scanners such as GitHub's can recognize leaked tokens. Every secret also ends with the CRC32 checksum of its random part.
+
+### Compatible with Laravel Sanctum
+
+The `personal_access_tokens` migration has the same name and schema as Laravel Sanctum's, and tokens use the same `{id}|{secret}` format and SHA-256 hash. A Go application that shares its database with a PHP application accepts the tokens the PHP application issued, and the other way round.
+
+## Coming next
+
+```go
 // Protect routes: a session (SPA) or a bearer token (API clients).
 route.Middleware(sanctum.Auth[models.User](), sanctum.Abilities("posts:read")).Group(...)
 
@@ -33,8 +52,8 @@ route.Middleware(sanctum.Auth[models.User](), sanctum.Abilities("posts:read")).G
 if sanctum.TokenCan(r, "posts:write") { ... }
 ```
 
-- Tokens in Sanctum's `{id}|{secret}` format, with an optional prefix for GitHub secret scanning
-- Abilities, expiration and `last_used_at`
+- Request guard for bearer tokens, alongside the session
+- Ability middleware, expiration and `last_used_at`
 - `sanctum:prune-expired` command for the scheduler
 
 ## License
