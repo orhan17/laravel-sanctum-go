@@ -2,6 +2,7 @@ package sanctum_test
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -25,6 +26,10 @@ type Admin struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
+
+func (a Admin) AuthIdentifier() string    { return strconv.FormatUint(a.ID, 10) }
+func (a Admin) AuthPassword() string      { return "" }
+func (a Admin) AuthRememberToken() string { return "" }
 
 func createAdminsTable(ctx context.Context) error {
 	return schema.Create(ctx, "admins", func(table *schema.Blueprint) {

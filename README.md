@@ -10,6 +10,8 @@ A community port of [Laravel Sanctum](https://github.com/laravel/sanctum) to [La
 go get github.com/orhan17/laravel-sanctum-go
 ```
 
+The package needs Laravel Go v0.3.0 or later. Your user model implements `auth.Authenticatable` (`AuthIdentifier`, `AuthPassword` and `AuthRememberToken`), as Laravel Go v0.3.0 asks of every user model; see its [upgrade guide](https://github.com/laravel/go-framework/blob/0.x/docs/upgrade.md).
+
 List the package in `bootstrap/app.go`:
 
 ```go

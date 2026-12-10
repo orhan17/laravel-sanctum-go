@@ -41,13 +41,13 @@ type Config struct {
 
 // UserFinder finds the user a token belongs to. auth.ModelUsers and the
 // application's own auth.Users implement it.
-type UserFinder[U any] interface {
+type UserFinder[U auth.Authenticatable] interface {
 	Find(ctx context.Context, id string) (*U, error)
 }
 
 // Sanctum is the package. Install it with laravel.Options.Packages. The type
 // parameter is the application's user model.
-type Sanctum[U any] struct {
+type Sanctum[U auth.Authenticatable] struct {
 	// another is set on the package of a second user model, which leaves
 	// the table and the command to the main one.
 	another bool
@@ -60,7 +60,7 @@ type Sanctum[U any] struct {
 
 // New returns the package. Each configure function changes the settings that
 // the package read from the environment.
-func New[U any](configure ...func(cfg *Config)) *Sanctum[U] {
+func New[U auth.Authenticatable](configure ...func(cfg *Config)) *Sanctum[U] {
 	return &Sanctum[U]{configure: configure, users: auth.ModelUsers[U]{}}
 }
 
@@ -74,7 +74,7 @@ func New[U any](configure ...func(cfg *Config)) *Sanctum[U] {
 // Protect the admin routes with Auth[models.Admin]. A token of one model
 // never authenticates the other, even for the same ID, because each token
 // names its model in tokenable_type.
-func Tokenable[U any](configure ...func(cfg *Config)) *Sanctum[U] {
+func Tokenable[U auth.Authenticatable](configure ...func(cfg *Config)) *Sanctum[U] {
 	s := New[U](configure...)
 	s.another = true
 
@@ -124,8 +124,15 @@ func (s *Sanctum[U]) Config() Config {
 
 // from returns the package that ctx's application installed for the user
 // type U. It panics if the application didn't list the package.
-func from[U any](ctx context.Context) *Sanctum[U] {
+func from[U auth.Authenticatable](ctx context.Context) *Sanctum[U] {
 	return laravel.ServicesOf[*Sanctum[U]](ctx)
 }
 
-var _ laravel.Package = (*Sanctum[struct{}])(nil)
+var _ laravel.Package = (*Sanctum[checkUser])(nil)
+
+// checkUser is a user type for the check above.
+type checkUser struct{}
+
+func (checkUser) AuthIdentifier() string    { return "" }
+func (checkUser) AuthPassword() string      { return "" }
+func (checkUser) AuthRememberToken() string { return "" }

@@ -3,6 +3,7 @@ package sanctum_test
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"testing"
 	"time"
 
@@ -27,6 +28,11 @@ type User struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
+
+// AuthIdentifier, AuthPassword and AuthRememberToken implement auth.Authenticatable.
+func (u User) AuthIdentifier() string    { return strconv.FormatInt(u.ID, 10) }
+func (u User) AuthPassword() string      { return u.Password }
+func (u User) AuthRememberToken() string { return "" }
 
 func createUsersTable(ctx context.Context) error {
 	return schema.Create(ctx, "users", func(table *schema.Blueprint) {

@@ -81,7 +81,7 @@ func TestStatefulAPIChecksCSRFForTheSession(t *testing.T) {
 	csrf := client.Get("/login/" + strconv.FormatInt(user.ID, 10)).AssertOK().Body
 
 	spa := client.WithHeader("Referer", "http://localhost:3000/").WithHeader("Sec-Fetch-Site", "same-site")
-	spa.PostJSON("/api/posts", nil).AssertStatus(419)
+	spa.PostJSON("/api/posts", nil).AssertStatus(403).AssertHeader("X-CSRF-Error", "token-mismatch")
 	spa.WithHeader("X-CSRF-TOKEN", csrf).PostJSON("/api/posts", nil).AssertOK()
 
 	token := issue(t, client, &user)

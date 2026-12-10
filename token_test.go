@@ -105,11 +105,16 @@ func TestTokenExpiration(t *testing.T) {
 	}
 }
 
-func TestTokensNeedAnIntegerUserKey(t *testing.T) {
-	type Account struct {
-		ID string `db:",ulid"`
-	}
+// Account is a user with a string key.
+type Account struct {
+	ID string `db:",ulid"`
+}
 
+func (a Account) AuthIdentifier() string    { return a.ID }
+func (a Account) AuthPassword() string      { return "" }
+func (a Account) AuthRememberToken() string { return "" }
+
+func TestTokensNeedAnIntegerUserKey(t *testing.T) {
 	_, err := sanctum.Tokens(t.Context(), &Account{ID: "01J"})
 	if err == nil {
 		t.Fatal("got no error for a user with a string key")

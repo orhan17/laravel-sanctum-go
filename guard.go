@@ -20,11 +20,11 @@ import (
 //
 // After it, r.User, auth.User and the policies return the token's user, and
 // [CurrentToken] returns the token.
-func Auth[U any]() web.Middleware {
+func Auth[U auth.Authenticatable]() web.Middleware {
 	return authenticate[U]{}
 }
 
-type authenticate[U any] struct{}
+type authenticate[U auth.Authenticatable] struct{}
 
 func (authenticate[U]) Handle(r *web.Request, next web.Next) *web.Response {
 	// The session already knows the user: a first-party SPA needs no token.
@@ -57,7 +57,7 @@ func CurrentToken(ctx context.Context) *PersonalAccessToken {
 
 // userFromToken returns the user and the token that the request's bearer
 // token names, or nils when it names no valid token.
-func userFromToken[U any](r *web.Request) (*U, *PersonalAccessToken, error) {
+func userFromToken[U auth.Authenticatable](r *web.Request) (*U, *PersonalAccessToken, error) {
 	plain := r.BearerToken()
 	if plain == "" {
 		return nil, nil, nil

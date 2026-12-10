@@ -3,6 +3,7 @@ package sanctum
 import (
 	"context"
 	"fmt"
+	"go.laravel.com/auth"
 	"math"
 	"reflect"
 	"slices"
@@ -64,7 +65,7 @@ func (t *PersonalAccessToken) Expired(now time.Time) bool {
 }
 
 // Tokens returns the tokens user has issued, newest first.
-func Tokens[U any](ctx context.Context, user *U) ([]PersonalAccessToken, error) {
+func Tokens[U auth.Authenticatable](ctx context.Context, user *U) ([]PersonalAccessToken, error) {
 	id, err := tokenableID(user)
 	if err != nil {
 		return nil, err
@@ -79,7 +80,7 @@ func Tokens[U any](ctx context.Context, user *U) ([]PersonalAccessToken, error) 
 
 // tokenableID returns the integer primary key of user, which the token rows
 // store in tokenable_id.
-func tokenableID[U any](user *U) (int64, error) {
+func tokenableID[U auth.Authenticatable](user *U) (int64, error) {
 	if user == nil {
 		return 0, fmt.Errorf("sanctum: the %s is nil", reflect.TypeFor[U]())
 	}

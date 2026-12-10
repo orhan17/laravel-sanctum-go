@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"go.laravel.com/auth"
 	"hash/crc32"
 	"strconv"
 	"strings"
@@ -49,7 +50,7 @@ func ExpiresAt(expiresAt time.Time) TokenOption {
 // "iPhone" or "deploy script". The plain-text token has Laravel Sanctum's
 // "{id}|{secret}" form, so tokens move freely between PHP and Go applications
 // that share the database.
-func CreateToken[U any](ctx context.Context, user *U, name string, options ...TokenOption) (NewAccessToken, error) {
+func CreateToken[U auth.Authenticatable](ctx context.Context, user *U, name string, options ...TokenOption) (NewAccessToken, error) {
 	id, err := tokenableID(user)
 	if err != nil {
 		return NewAccessToken{}, err
