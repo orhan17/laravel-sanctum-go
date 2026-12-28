@@ -1,8 +1,27 @@
 # Laravel Sanctum for Laravel Go
 
-A community port of [Laravel Sanctum](https://github.com/laravel/sanctum) to [Laravel Go](https://laravel.com/go): personal access tokens with abilities for mobile apps and API clients, alongside the session authentication Laravel Go already gives SPAs.
+A community port of [Laravel Sanctum](https://github.com/laravel/sanctum) to [Laravel Go](https://laravel.com/go): personal access tokens in Laravel Sanctum's own table and format, so a Go and a PHP application can accept the same tokens.
 
 > **Status:** early release (`v0.x`). The API may change before `v1.0.0`; breaking changes will be listed in the release notes.
+
+## Do you need this package?
+
+Since v0.6.0, Laravel Go has [personal access tokens](https://laravel.com/go/docs/api-authentication) of its own, with scopes, expiration, pruning and session authentication for SPAs. **For a new application, start with those.** This package is for what they don't cover:
+
+- **Tokens shared with PHP.** Your application uses the `personal_access_tokens` table of a Laravel application, or replaces one whose clients must keep their tokens.
+- **Several user models.** Users and admins, for example, each have tokens. The built-in ones belong to one model.
+- **One lifetime for all tokens.** `SANCTUM_EXPIRATION` also ends tokens that were issued without a date.
+
+| | Built-in | This package |
+| --- | --- | --- |
+| Laravel Go | v0.6.0 or later | v0.5.0 or later |
+| Tokens issued by Laravel Sanctum | Not accepted | Accepted |
+| Models with tokens | One | Several |
+| User IDs | Integers, or UUIDs with your own migration | Integers |
+| Limits on a token | Scopes, `auth.RequireScopes` | Abilities, `sanctum.Abilities` |
+| Lifetime | Per token | Per token, and for all tokens |
+
+Use one or the other, not both: each has a table named `personal_access_tokens`, with different columns. Tokens can't move between them either, so after a switch, clients need new ones.
 
 ## Installation
 
@@ -62,7 +81,7 @@ Or keep `user` and map it on the PHP side with `Relation::enforceMorphMap(['user
 
 ## Protecting routes
 
-`sanctum.Auth` accepts a bearer token (mobile apps and API clients) or a user logged in with the session (your SPA). API routes in Laravel Go have no session, so on them the session works only with [`StatefulAPI`](#spa-authentication):
+`sanctum.Auth` accepts a bearer token (mobile apps and API clients) or a user logged in with the session (your SPA). API routes in Laravel Go have no session by default, so on them the session works only with [`StatefulAPI`](#spa-authentication):
 
 ```go
 API: func(route *routing.Router, _ *config.Config) {
